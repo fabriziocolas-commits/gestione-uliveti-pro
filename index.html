@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<title>Gestione Uliveti PRO</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet-draw/dist/leaflet.draw.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.css"/>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-draw/dist/leaflet.draw.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.js"></script>
+
+<style>
+
+body{
+    margin:0;
+    font-family:Arial;
+}
+
+#map{
+    height:100vh;
+}
+
+.menu{
+    position:absolute;
+    top:10px;
+    right:10px;
+    z-index:1000;
+}
+
+button{
+    display:block;
+    margin:5px;
+    padding:10px;
+    width:170px;
+    cursor:pointer;
+    border:none;
+    border-radius:6px;
+    background:#2d7a32;
+    color:white;
+    font-weight:bold;
+}
+
+button:hover{
+    background:#245f28;
+}
+
+/* MODALI */
+
+.modal{
+    display:none;
+    position:absolute;
+    background:white;
+    border:1px solid #000;
+    z-index:2000;
+    width:340px;
+    box-shadow:0 0 10px rgba(0,0,0,0.3);
+    border-radius:8px;
+}
+
+#modalElencoTerreni{
+    width:95%;
+    max-width:900px;
+}
+
+.modal-header{
+    background:#333;
+    color:white;
+    padding:10px;
+    cursor:move;
+    font-weight:bold;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    border-radius:8px 8px 0 0;
+}
+
+.close-btn{
+    cursor:pointer;
+    font-weight:bold;
+    font-size:18px;
+}
+
+.modal-content{
+    padding:15px;
+}
+
+input, select, textarea{
+    width:100%;
+    margin-bottom:10px;
+    box-sizing:border-box;
+    padding:8px;
+}
+
+.tabella-terreni{
+    width:100%;
+    border-collapse:collapse;
+    font-size:14px;
+}
+
+.tabella-terreni th{
+    background:#2d7a32;
+    color:white;
+    padding:10px;
+    border:1px solid #ccc;
+}
+
+.tabella-terreni td{
+    border:1px solid #ccc;
+    padding:8px;
+    text-align:center;
+}
+
+/* NAVIGATORE */
+
+#infoNavigazione{
+    position:absolute;
+    bottom:10px;
+    left:20px;
+    z-index:5000;
+    background:white;
+    width:320px;
+    border-radius:12px;
+    box-shadow:0 0 15px rgba(0,0,0,0.4);
+    overflow:hidden;
+}
+
+#navHeader{
+    background:#1f5f25;
+    color:white;
+    padding:12px;
+    cursor:move;
+    font-weight:bold;
+    font-size:17px;
+}
+
+#navContent{
+    padding:15px;
+}
+
+#istruzione{
+    margin-top:10px;
+    font-size:18px;
+    font-weight:bold;
+    color:#0b5e13;
+}
+
+#distanzaRestante{
+    margin-top:10px;
+    font-size:15px;
+}
+
+.leaflet-routing-container{
+    position:absolute !important;
+    top:10px !important;
+    left:10px !important;
+    z-index:4500 !important;
+    background:white !important;
+    color:black !important;
+    max-height:350px;
+    width:320px;
+    overflow:auto;
+    border-radius:12px !important;
+    box-shadow:0 0 15px rgba(0,0,0,0.4);
+    cursor:move;
+    padding-top:10px;
+}
+
+.leaflet-tile{
+    image-rendering:auto;
+    image-rendering:crisp-edges;
+}
+
+.layer-btn{
+    width:100%;
+    margin-bottom:8px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="map"></div>
+
+<!-- NAVIGATORE -->
+
+<div id="infoNavigazione">
+
+    <div id="navHeader">
+        🚜 Navigatore Trattore
+    </div>
+
+    <div id="navContent">
+
+        <button onclick="attivaGPS()">
+            Attiva GPS
+        </button>
+
+        <select id="destinazioneTerreno"></select>
+
+        <button onclick="avviaNavigazione()">
+            Avvia Navigazione
+        </button>
+
+        <div id="tempoPercorso"></div>
+
+        <div id="istruzione">
+            Nessuna navigazione attiva
+        </div>
+
+        <div id="distanzaRestante"></div>
+
+    </div>
+
+</div>
+
+<!-- MENU -->
+
+<div class="menu">
+
+    <button onclick="openLavorazioni()">Lavorazioni</button>
+
+    <button onclick="openAdmin()">Admin</button>
+
+    <button onclick="openRegistro()">Registro</button>
+
+    <button onclick="openElencoTerreni()">Elenco Terreni</button>
+
+    <!-- SPOSTATO QUI -->
+
+    <button onclick="openMappeLavorazioni()">
+        Mappe Lavorazioni
+    </button>
+
+</div>
+
+<!-- MODALE LAVORAZIONI -->
+
+<div id="modalLavorazioni" class="modal">
+
+    <div class="modal-header">
+
+        <span>Lavorazioni</span>
+
+        <span class="close-btn"
+        onclick="closeModal('modalLavorazioni')">X</span>
+
+    </div>
+
+    <div class="modal-content">
+
+        <select id="terrenoSelect"></select>
+
+        <select id="lavorazioneSelect">
+
+            <option>potatura</option>
+            <option>trinciatura</option>
+            <option>trattamento fogliare</option>
+            <option>fitosanitario</option>
+            <option>diserbo</option>
+
+        </select>
+
+        <input type="text"
+        id="operatore"
+        placeholder="Operatore">
+
+        <button onclick="salvaLavorazione()">
+            Salva
+        </button>
+
+    </div>
+
+</div>
+
+<!-- MODALE ADMIN -->
+
+<div id="modalAdmin" class="modal">
+
+    <div class="modal-header">
+
+        <span>Admin</span>
+
+        <span class="close-btn"
+        onclick="closeModal('modalAdmin')">X</span>
+
+    </div>
+
+    <div class="modal-content">
+
+        <input type="text"
+        id="adminNomeTerreno"
+        placeholder="Nome terreno">
+
+        <input type="number"
+        id="adminEttariTerreno"
+        placeholder="Ettari">
+
+        <button onclick="salvaTerrenoAdmin()">
+            Salva Terreno
+        </button>
+
+        <button onclick="resetLavorazione()">
+            Reset lavorazione
+        </button>
+
+    </div>
+
+</div>
+
+<!-- MODALE REGISTRO -->
+
+<div id="modalRegistro" class="modal">
+
+    <div class="modal-header">
+
+        <span>Registro</span>
+
+        <span class="close-btn"
+        onclick="closeModal('modalRegistro')">X</span>
+
+    </div>
+
+    <div class="modal-content">
+
+        <textarea id="registroText"
+        style="height:300px;"></textarea>
+
+    </div>
+
+</div>
+
+<!-- MODALE ELENCO -->
+
+<div id="modalElencoTerreni" class="modal">
+
+    <div class="modal-header">
+
+        <span>Elenco Terreni</span>
+
+        <span class="close-btn"
+        onclick="closeModal('modalElencoTerreni')">X</span>
+
+    </div>
+
+    <div class="modal-content">
+
+        <table class="tabella-terreni">
+
+            <thead>
+
+                <tr>
+                    <th>Seleziona</th>
+                    <th>Terreno</th>
+                    <th>Ettari</th>
+                </tr>
+
+            </thead>
+
+            <tbody id="listaTerreni"></tbody>
+
+        </table>
+
+        <br>
+
+        <button onclick="modificaTerrenoSelezionato()">
+            Modifica Selezionato
+        </button>
+
+        <button onclick="eliminaTerrenoSelezionato()">
+            Elimina Selezionato
+        </button>
+
+    </div>
+
+</div>
+
+<!-- MODALE MAPPE -->
+
+<div id="modalMappe" class="modal">
+
+    <div class="modal-header">
+
+        <span>Mappe Lavorazioni</span>
+
+        <span class="close-btn"
+        onclick="closeModal('modalMappe')">X</span>
+
+    </div>
+
+    <div class="modal-content">
+
+        <button class="layer-btn"
+        onclick="selezionaLayer('mappa')">
+            Mappa
+        </button>
+
+        <button class="layer-btn"
+        onclick="selezionaLayer('potatura')">
+            Potatura
+        </button>
+
+        <button class="layer-btn"
+        onclick="selezionaLayer('trinciatura')">
+            Trinciatura
+        </button>
+
+        <button class="layer-btn"
+        onclick="selezionaLayer('trattamento fogliare')">
+            Trattamento Fogliare
+        </button>
+
+        <button class="layer-btn"
+        onclick="selezionaLayer('fitosanitario')">
+            Fitosanitario
+        </button>
+
+        <button class="layer-btn"
+        onclick="selezionaLayer('diserbo')">
+            Diserbo
+        </button>
+
+    </div>
+
+</div>
+
+<script>
+
+// PASSWORD ADMIN
+
+const ADMIN_PASSWORD = "1234";
+
+// REGISTRO
+
+let registroLavorazioni = [];
+
+// MAPPA
+
+var map = L.map('map',{
+    zoomControl:true
+}).setView([42.4,12.9],18);
+
+// SATELLITARE
+
+L.tileLayer(
+'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+{
+    maxZoom:21,
+    detectRetina:true
+}).addTo(map);
+
+// STRADE
+
+L.tileLayer(
+'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+{
+    maxZoom:21,
+    opacity:1
+}).addTo(map);
+
+L.tileLayer(
+'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+{
+    maxZoom:21,
+    opacity:1
+}).addTo(map);
+
+// DATI
+
+let terreni = [];
+let ultimoPoligono = null;
+
+let posizioneUtente = null;
+let markerUtente = null;
+let markerTrattore = null;
+let routingControl = null;
+
+let destinazioneCorrente = null;
+
+let layerAttivo = "mappa";
+
+// LAVORAZIONI
+
+const lavorazioni = [
+    "potatura",
+    "trinciatura",
+    "trattamento fogliare",
+    "fitosanitario",
+    "diserbo"
+];
+
+// LAYER MAPPA
+
+let layerMappa = new L.FeatureGroup();
+map.addLayer(layerMappa);
+
+// LAYER LAVORAZIONI
+
+let layersLavorazioni = {};
+
+lavorazioni.forEach(lav=>{
+
+    layersLavorazioni[lav] = new L.FeatureGroup();
+    map.addLayer(layersLavorazioni[lav]);
+
+});
+
+// DRAW
+
+var drawControl = new L.Control.Draw({
+
+    draw:{
+        polygon:true,
+        rectangle:false,
+        circle:false,
+        marker:false,
+        polyline:false
+    },
+
+    edit:{
+        featureGroup:layerMappa
+    }
+
+});
+
+map.addControl(drawControl);
+
+// CREAZIONE POLIGONO
+
+map.on(L.Draw.Event.CREATED,function(event){
+
+    if(layerAttivo !== "mappa"){
+
+        alert("Per disegnare usa il layer Mappa");
+        return;
+    }
+
+    var layer = event.layer;
+
+    layer.setStyle({
+        color:'red',
+        fillColor:'red',
+        fillOpacity:0.4
+    });
+
+    layerMappa.addLayer(layer);
+
+    ultimoPoligono = layer;
+
+    let pass = prompt("Password Admin:");
+
+    if(pass === ADMIN_PASSWORD){
+
+        document.getElementById("adminNomeTerreno").value = "";
+        document.getElementById("adminEttariTerreno").value = "";
+
+        document.getElementById("modalAdmin").style.display = "block";
+
+    }else{
+
+        alert("Password errata");
+
+        map.removeLayer(layer);
+
+        ultimoPoligono = null;
+    }
+
+});
+
+// GPS
+
+function attivaGPS(){
+
+    navigator.geolocation.watchPosition(function(position){
+
+        let lat = position.coords.latitude;
+        let lng = position.coords.longitude;
+
+        posizioneUtente = [lat,lng];
+
+        if(markerUtente){
+
+            markerUtente.setLatLng([lat,lng]);
+
+        }else{
+
+            markerUtente = L.marker([lat,lng]).addTo(map);
+
+        }
+
+        map.setView([lat,lng],20);
+
+        aggiornaTrattore(lat,lng);
+
+        aggiornaNavigazioneRealtime();
+
+    });
+
+}
+
+// TRATTORE
+
+function aggiornaTrattore(lat,lng){
+
+    let iconaTrattore = L.divIcon({
+
+        html:"🚜",
+        className:"",
+        iconSize:[40,40]
+
+    });
+
+    if(markerTrattore){
+
+        markerTrattore.setLatLng([lat,lng]);
+
+    }else{
+
+        markerTrattore = L.marker([lat,lng],{
+            icon:iconaTrattore
+        }).addTo(map);
+
+    }
+
+}
+
+// NAVIGAZIONE
+
+function avviaNavigazione(){
+
+    if(!posizioneUtente){
+
+        alert("Attiva prima il GPS");
+        return;
+    }
+
+    let index =
+    document.getElementById("destinazioneTerreno").value;
+
+    let terreno = terreni[index];
+
+    if(!terreno){
+        return;
+    }
+
+    destinazioneCorrente = terreno;
+
+    let centro =
+    terreno.poligono.getBounds().getCenter();
+
+    creaPercorso(centro);
+
+}
+
+// PERCORSO
+
+function creaPercorso(destinazione){
+
+    if(routingControl){
+
+        map.removeControl(routingControl);
+    }
+
+    routingControl = L.Routing.control({
+
+        waypoints:[
+            L.latLng(posizioneUtente[0], posizioneUtente[1]),
+            L.latLng(destinazione.lat, destinazione.lng)
+        ],
+
+        routeWhileDragging:false,
+
+        showAlternatives:false,
+
+        addWaypoints:false,
+
+        draggableWaypoints:false,
+
+        fitSelectedRoutes:true,
+
+        language:'it',
+
+        lineOptions:{
+            styles:[{
+                color:'#0066ff',
+                weight:7
+            }]
+        },
+
+        createMarker:function(){
+            return null;
+        }
+
+    }).addTo(map);
+
+}
+
+// REALTIME
+
+function aggiornaNavigazioneRealtime(){
+
+    if(!routingControl || !destinazioneCorrente){
+        return;
+    }
+
+    let centro =
+    destinazioneCorrente.poligono.getBounds().getCenter();
+
+    routingControl.setWaypoints([
+
+        L.latLng(posizioneUtente[0], posizioneUtente[1]),
+        L.latLng(centro.lat, centro.lng)
+
+    ]);
+
+}
+
+// SALVA TERRENO
+
+function salvaTerrenoAdmin(){
+
+    let nome =
+    document.getElementById("adminNomeTerreno").value;
+
+    let ettari =
+    document.getElementById("adminEttariTerreno").value;
+
+    if(!ultimoPoligono){
+
+        alert("Disegna prima un poligono");
+        return;
+    }
+
+    terreni.push({
+
+        nome:nome,
+        ettari:ettari,
+        poligono:ultimoPoligono,
+        stato:{}
+
+    });
+
+    ultimoPoligono = null;
+
+    aggiornaLista();
+
+    aggiornaElencoTerreni();
+
+    aggiornaDestinazioni();
+
+    closeModal("modalAdmin");
+
+    alert("Terreno salvato");
+
+}
+
+// LISTE
+
+function aggiornaLista(){
+
+    let select =
+    document.getElementById("terrenoSelect");
+
+    select.innerHTML = "";
+
+    terreni.forEach((t,index)=>{
+
+        let opt =
+        document.createElement("option");
+
+        opt.value = index;
+
+        opt.text =
+        t.nome + " (" + t.ettari + " ha)";
+
+        select.appendChild(opt);
+
+    });
+
+}
+
+function aggiornaDestinazioni(){
+
+    let select =
+    document.getElementById("destinazioneTerreno");
+
+    select.innerHTML = "";
+
+    terreni.forEach((t,index)=>{
+
+        let opt =
+        document.createElement("option");
+
+        opt.value = index;
+
+        opt.text = t.nome;
+
+        select.appendChild(opt);
+
+    });
+
+}
+
+// ELENCO
+
+function aggiornaElencoTerreni(){
+
+    let container =
+    document.getElementById("listaTerreni");
+
+    container.innerHTML = "";
+
+    terreni.forEach((t,index)=>{
+
+        let tr = document.createElement("tr");
+
+        tr.innerHTML = `
+
+        <td>
+            <input type="radio"
+            name="selezioneTerreno"
+            value="${index}">
+        </td>
+
+        <td>
+            <input type="text"
+            id="nome_${index}"
+            value="${t.nome}">
+        </td>
+
+        <td>
+            <input type="number"
+            id="ettari_${index}"
+            value="${t.ettari}">
+        </td>
+
+        `;
+
+        container.appendChild(tr);
+
+    });
+
+}
+
+// MODIFICA
+
+function modificaTerrenoSelezionato(){
+
+    let selezionato =
+    document.querySelector('input[name="selezioneTerreno"]:checked');
+
+    if(!selezionato){
+
+        alert("Seleziona un terreno");
+        return;
+    }
+
+    let index = selezionato.value;
+
+    terreni[index].nome =
+    document.getElementById("nome_"+index).value;
+
+    terreni[index].ettari =
+    document.getElementById("ettari_"+index).value;
+
+    aggiornaLista();
+
+    aggiornaDestinazioni();
+
+    aggiornaElencoTerreni();
+
+    alert("Terreno modificato");
+
+}
+
+// ELIMINA
+
+function eliminaTerrenoSelezionato(){
+
+    let selezionato =
+    document.querySelector('input[name="selezioneTerreno"]:checked');
+
+    if(!selezionato){
+
+        alert("Seleziona un terreno");
+        return;
+    }
+
+    let index = selezionato.value;
+
+    if(terreni[index].poligono){
+
+        map.removeLayer(terreni[index].poligono);
+
+    }
+
+    terreni.splice(index,1);
+
+    aggiornaLista();
+
+    aggiornaElencoTerreni();
+
+    aggiornaDestinazioni();
+
+    alert("Terreno eliminato");
+
+}
+
+// COLORI
+
+function aggiornaColoriLayer(){
+
+    terreni.forEach(t=>{
+
+        if(layerAttivo === "mappa"){
+
+            t.poligono.setStyle({
+                color:'red',
+                fillColor:'red',
+                fillOpacity:0.4
+            });
+
+        }else{
+
+            if(t.stato[layerAttivo]){
+
+                t.poligono.setStyle({
+                    color:'green',
+                    fillColor:'green',
+                    fillOpacity:0.5
+                });
+
+            }else{
+
+                t.poligono.setStyle({
+                    color:'red',
+                    fillColor:'red',
+                    fillOpacity:0.4
+                });
+
+            }
+
+        }
+
+    });
+
+}
+
+// CAMBIO LAYER
+
+function selezionaLayer(nomeLayer){
+
+    layerAttivo = nomeLayer;
+
+    aggiornaColoriLayer();
+
+    alert("Layer attivo: " + nomeLayer);
+
+}
+
+// SALVA LAVORAZIONE
+
+function salvaLavorazione(){
+
+    let index =
+    document.getElementById("terrenoSelect").value;
+
+    let lavorazione =
+    document.getElementById("lavorazioneSelect").value;
+
+    let operatore =
+    document.getElementById("operatore").value;
+
+    let now = new Date();
+
+    let data =
+    now.toLocaleDateString("it-IT");
+
+    let ora =
+    now.toLocaleTimeString("it-IT");
+
+    terreni[index].stato[lavorazione] = true;
+
+    registroLavorazioni.push(
+        "Terreno: " + terreni[index].nome +
+        " | Operatore: " + operatore +
+        " | Ettari: " + terreni[index].ettari +
+        " | Lavorazione: " + lavorazione +
+        " | Data: " + data +
+        " | Ora: " + ora
+    );
+
+    aggiornaColoriLayer();
+
+    alert("Lavorazione salvata");
+
+}
+
+// RESET
+
+function resetLavorazione(){
+
+    let lavorazione =
+    prompt("Quale lavorazione resettare?");
+
+    terreni.forEach(t=>{
+
+        t.stato[lavorazione] = false;
+
+    });
+
+    aggiornaColoriLayer();
+
+}
+
+// MODALI
+
+function closeModal(id){
+
+    document.getElementById(id).style.display = "none";
+
+}
+
+function openLavorazioni(){
+
+    document.getElementById("modalLavorazioni").style.display = "block";
+
+}
+
+function openAdmin(){
+
+    let pass = prompt("Password:");
+
+    if(pass===ADMIN_PASSWORD){
+
+        document.getElementById("modalAdmin").style.display = "block";
+
+    }else{
+
+        alert("Password errata");
+    }
+
+}
+
+function openRegistro(){
+
+    let testo = "REGISTRO LAVORAZIONI\n\n";
+
+    registroLavorazioni.forEach(r=>{
+
+        testo += r + "\n";
+
+    });
+
+    document.getElementById("registroText").value = testo;
+
+    document.getElementById("modalRegistro").style.display = "block";
+
+}
+
+function openElencoTerreni(){
+
+    aggiornaElencoTerreni();
+
+    document.getElementById("modalElencoTerreni").style.display = "block";
+
+}
+
+function openMappeLavorazioni(){
+
+    document.getElementById("modalMappe").style.display = "block";
+
+}
+
+// DRAG
+
+function dragElement(elmnt,headerSelector){
+
+    let pos1=0,pos2=0,pos3=0,pos4=0;
+
+    let header =
+    elmnt.querySelector(headerSelector);
+
+    if(header){
+
+        header.onmousedown = dragMouseDown;
+
+    }
+
+    function dragMouseDown(e){
+
+        e=e||window.event;
+
+        e.preventDefault();
+
+        pos3=e.clientX;
+        pos4=e.clientY;
+
+        document.onmouseup=closeDragElement;
+
+        document.onmousemove=elementDrag;
+
+    }
+
+    function elementDrag(e){
+
+        e=e||window.event;
+
+        e.preventDefault();
+
+        pos1=pos3-e.clientX;
+        pos2=pos4-e.clientY;
+
+        pos3=e.clientX;
+        pos4=e.clientY;
+
+        elmnt.style.top=
+        (elmnt.offsetTop-pos2)+"px";
+
+        elmnt.style.left=
+        (elmnt.offsetLeft-pos1)+"px";
+
+    }
+
+    function closeDragElement(){
+
+        document.onmouseup=null;
+
+        document.onmousemove=null;
+
+    }
+
+}
+
+// DRAG MODALI
+
+dragElement(document.getElementById("modalLavorazioni"),".modal-header");
+
+dragElement(document.getElementById("modalAdmin"),".modal-header");
+
+dragElement(document.getElementById("modalRegistro"),".modal-header");
+
+dragElement(document.getElementById("modalElencoTerreni"),".modal-header");
+
+dragElement(document.getElementById("modalMappe"),".modal-header");
+
+// DRAG NAVIGATORE
+
+dragElement(document.getElementById("infoNavigazione"),"#navHeader");
+
+// POSIZIONI
+
+document.getElementById("modalLavorazioni").style.top="50px";
+document.getElementById("modalLavorazioni").style.left="50px";
+
+document.getElementById("modalAdmin").style.top="50px";
+document.getElementById("modalAdmin").style.left="420px";
+
+document.getElementById("modalRegistro").style.top="50px";
+document.getElementById("modalRegistro").style.left="790px";
+
+document.getElementById("modalElencoTerreni").style.top="420px";
+document.getElementById("modalElencoTerreni").style.left="50px";
+
+document.getElementById("modalMappe").style.top="120px";
+document.getElementById("modalMappe").style.left="420px";
+
+</script>
+
+</body>
+</html>
